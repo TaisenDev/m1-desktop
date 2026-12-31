@@ -1,0 +1,104 @@
+name: Build
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  ipad:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq
+      - uses: Randomblock1/theos-action@184d67154adbc25eb9b11694b9a51fdb55dee51d
+      - run: |
+          make -C ios stage FINALPACKAGE=1
+          mkdir Payload
+          cp -R ios/.theos/_/Applications/Mini.app Payload/
+          file Payload/Mini.app/Mini | grep armv7
+          zip -qr Mini.ipa Payload
+          mkdir -p package/DEBIAN package/Applications
+          cp ios/control package/DEBIAN/control
+          cp -R Payload/Mini.app package/Applications/
+          dpkg-deb -Zgzip --root-owner-group --build package Mini.deb
+          dpkg-deb --contents Mini.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iPad-armv7
+          path: |
+            Mini.ipa
+            Mini.deb
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet publish windows -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o dist
+      - uses: ilammy/msvc-dev-cmd@v1
+      - run: cl /EHsc /MT /O2 windows/monitor.cpp /Fe:dist/monitor.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-x64
+          path: dist/*.exe
+
+
+
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, ipad]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: builds
+      - name: Package and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -Fx "Version: $version" ios/control
+          grep -F "<string>$version</string>" ios/Resources/Info.plist
+          test "$(dpkg-deb -f builds/iPad-armv7/Mini.deb Version)" = "$version"
+          base="m1-desktop-$GITHUB_REF_NAME"
+          mkdir release
+          zip -j "release/$base-windows-x64.zip" builds/Windows-x64/{m1-desktop,monitor}.exe README.md CHANGELOG.md
+          for ext in deb ipa; do
+            cp "builds/iPad-armv7/Mini.$ext" "release/$base-ipad-armv7.$ext"
+          done
+          (cd release && sha256sum m1-desktop-* > SHA256SUMS.txt)
+          awk -v v="$version" '/^## / {show=($2==v); next} show' CHANGELOG.md > changes.md
+          test -s changes.md
+          {
+            echo "Use your first-generation iPad mini as a second Windows display over USB."
+            echo
+            echo "## What's new"
+            echo
+            cat changes.md
+            echo "## Downloads"
+            echo
+            echo "- **Windows x64 ZIP** — Extract both executables together. Launch m1-desktop.exe and open Mini on your iPad."
+            echo "- **iPad armv7 DEB** — Use the [Cydia source](https://taisendev.github.io/m1-desktop/) or install the package on a jailbroken iPad."
+            echo "- **iPad armv7 IPA** — Requires signing and provisioning before installation."
+            echo "- **SHA256SUMS.txt** — Checksums for all three downloads."
+            echo
+            echo "## Requirements"
+            echo
+            echo "Windows x64, NVIDIA NVENC, FFmpeg, Apple Mobile Device Support and Virtual Display Driver. The viewer targets iOS 8–9 on armv7."
+            echo
+            echo "[Setup and controls]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md) · [Full changelog]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)"
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "m1-desktop $GITHUB_REF_NAME" --notes-file notes.md
+
+  cydia:
+    needs: release
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/cydia.yml

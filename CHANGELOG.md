@@ -1,0 +1,30 @@
+# Changelog
+
+## 0.2.2
+
+- Windows now asks for elevation automatically when you launch the sender.
+- Start either device first. The sender waits for USB and the Mini viewer, retrying every two seconds.
+- Startup errors stay visible when launched from Explorer.
+- The existing iPad viewer remains compatible.
+
+## 0.2.1
+
+- Windows and iPad now use English prompts and error messages.
+- Press **L** or **R** in the Windows side selector to move the iPad. The original I and D shortcuts still work.
+- GitHub Releases now includes a Windows x64 bundle, two iPad installation formats and SHA-256 checksums.
+
+## 0.2.0
+
+- Pinch to zoom from 1× to 4× and pan locally on the iPad.
+- Choose left or right placement and restore it on reconnect.
+- Restart capture after a side change invalidates the Windows capture session.
+
+## 0.1.1
+
+- Added a Cydia package and a temporary Windows display that closes with the sender.
+- Added USB device discovery through Apple’s multiplexing service.
+
+## 0.1.0
+
+- Introduced USB video streaming from Windows to the first-generation iPad mini using H.264 NVENC.
+- Keep the iPad awake while the viewer is open.

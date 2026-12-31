@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>dev.taisen.m1desktop</string>
+<key>CFBundleExecutable</key><string>Mini</string>
+<key>CFBundleDisplayName</key><string>m1-desktop</string>
+<key>CFBundleName</key><string>Mini</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>4</string>
+<key>CFBundleShortVersionString</key><string>0.2.2</string>
+<key>MinimumOSVersion</key><string>8.0</string>
+<key>CFBundleIconFiles</key><array><string>Icon.png</string></array>
+<key>UIDeviceFamily</key><array><integer>2</integer></array>
+<key>UIStatusBarHidden</key><true/>
+<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+</dict></plist>

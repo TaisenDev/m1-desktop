@@ -1,0 +1,68 @@
+name: Publish Cydia source
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: cydia-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Verify latest release and generate flat APT repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir site
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" -p '*.deb' -p SHA256SUMS.txt
+          file="m1-desktop-$tag-ipad-armv7.deb"
+          test -f "$file"
+          sha256sum -c --ignore-missing SHA256SUMS.txt
+          test "$(dpkg-deb -f "$file" Package)" = dev.taisen.m1desktop
+          test "$(dpkg-deb -f "$file" Version)" = "${tag#v}"
+          mv "$file" site/
+          cd site
+          dpkg-scanpackages . /dev/null > Packages
+          gzip -n -9 -c Packages > Packages.gz
+          bzip2 -9 -c Packages > Packages.bz2
+          {
+            echo 'Origin: m1-desktop'
+            echo 'Label: m1-desktop'
+            echo 'Suite: stable'
+            echo 'Codename: m1'
+            echo 'Architectures: iphoneos-arm'
+            echo 'Description: USB display for iPad mini'
+            for section in MD5Sum SHA256; do
+              echo "$section:"
+              for path in Packages Packages.gz Packages.bz2; do
+                if [ "$section" = MD5Sum ]; then hash=$(md5sum "$path"); else hash=$(sha256sum "$path"); fi
+                printf ' %s %s %s\n' "${hash%% *}" "$(stat -c %s "$path")" "$path"
+              done
+            done
+          } > Release
+          cat > index.html <<'HTML'
+          <!doctype html><html lang="en"><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>m1-desktop · Cydia</title>
+          <style>body{background:#0c1622;color:#fff;font:18px/1.5 -apple-system,sans-serif;max-width:36em;margin:12vh auto;padding:1em}a{color:#43ffc6}code{overflow-wrap:break-word}</style>
+          <h1>m1-desktop</h1><p>Use your iPad mini as a second Windows display over USB.</p>
+          <p>In Cydia, choose Sources → Edit → Add. Paste this address, then install m1-desktop.</p>
+          <code id="url"></code><script>document.getElementById('url').textContent=location.href;</script>
+          HTML
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
