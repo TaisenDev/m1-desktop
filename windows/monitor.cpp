@@ -119,7 +119,16 @@ int wmain(int argc, wchar_t** argv) {
     }
     printf("%d\n", index);
     fflush(stdout);
-    if (index >= 0) getchar(); // stdin closes when the sender exits
+    if (index >= 0) {
+        // Keep the software display alive while the sender replaces a lost capture.
+        char command[32];
+        while (fgets(command, sizeof(command), stdin)) {
+            if (GetSystemMetrics(SM_CMONITORS) == 1)
+                SetDisplayConfig(0, nullptr, 0, nullptr, SDC_APPLY | SDC_TOPOLOGY_EXTEND);
+            printf("%d\n", secondary());
+            fflush(stdout);
+        }
+    }
     SwDeviceClose(device);
     CloseHandle(ready);
     return index >= 0 ? 0 : 4;

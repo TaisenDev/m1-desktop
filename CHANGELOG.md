@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+- Keep the virtual display and USB session alive while recovering from capture loss on fullscreen transitions.
+- Recheck the secondary output before restarting capture.
+- Reduce NVENC buffering, use variable bitrate and send each video packet in one USB write.
+- Show measured outgoing FPS in the tray. Static content can produce fewer frames.
+
 ## 0.3.0
 
 - Double-click m1-desktop.exe to start in the Windows notification area without a console.

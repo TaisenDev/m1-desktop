@@ -23,39 +23,59 @@ internal static partial class Program
                 throw new IOException("No secondary 1024 x 768 display found. Run the sender as administrator.");
         }
         using var lifetime = args.Length == 0 ? monitor.StandardInput : null;
-        report($"Connected · USB · {fps} FPS target");
-        var options = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "FFmpeg", "bin", "ffmpeg.exe"),
-            $"-hide_banner -loglevel warning -nostdin -f lavfi -i ddagrab=output_idx={output}:framerate={fps}:dup_frames=0 " +
-            "-an -c:v h264_nvenc -preset p3 -tune ull -profile:v high -level:v 4.1 -bf 0 " +
-            $"-g {fps} -rc cbr -b:v 16M -bufsize 1M -zerolatency 1 -flush_packets 1 -flvflags no_duration_filesize -f flv pipe:1")
-        {
-            RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true
-        };
+        int failures = 0;
         while (!token.IsCancellationRequested)
         {
-            bool left = PreferredLeft();
+            if (failures > 0)
+            {
+                report("Restoring capture · USB connected");
+                if (token.WaitHandle.WaitOne(Math.Min(2000, failures * 300))) break;
+                if (Disconnected(ipad)) return;
+                if (args.Length == 0)
+                {
+                    if (monitor.HasExited) return;
+                    // DXGI output indices can change after an exclusive fullscreen transition.
+                    monitor.StandardInput.WriteLine("refresh");
+                    if (!int.TryParse(monitor.StandardOutput.ReadLine(), out output)) return;
+                    if (output < 0)
+                    {
+                        failures = Math.Min(7, failures + 1);
+                        continue;
+                    }
+                }
+            }
+            var started = Stopwatch.StartNew();
             try
             {
-                SendFrames(options, ipad, stream, token);
+                report("Connected · USB");
+                SendFrames(EncoderOptions(output, fps), ipad, stream, token, report);
             }
-            catch (EndOfStreamException) when (token.IsCancellationRequested)
+            catch (EndOfStreamException) when (!token.IsCancellationRequested)
             {
-                break;
-            }
-            catch (EndOfStreamException) when (args.Length == 0 && !monitor.HasExited && left != PreferredLeft())
-            {
-                // Moving a display invalidates Desktop Duplication while USB stays connected.
-                Thread.Sleep(500);
+                if (Disconnected(ipad)) return;
+                failures = started.Elapsed.TotalSeconds > 3 ? 1 : Math.Min(7, failures + 1);
             }
         }
     }
-    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    static bool ReadSide() =>
+
+    static bool Disconnected(TcpClient ipad) =>
+        ipad.Client.Poll(0, SelectMode.SelectRead) && ipad.Available == 0;
+
+    static ProcessStartInfo EncoderOptions(int output, int fps)
+    {
+        return new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "FFmpeg", "bin", "ffmpeg.exe"),
+            $"-hide_banner -loglevel warning -nostdin -f lavfi -i ddagrab=output_idx={output}:framerate={fps}:dup_frames=0 " +
+            "-fps_mode passthrough -an -c:v h264_nvenc -preset p3 -tune ull -profile:v high -level:v 4.1 -bf 0 -refs 1 -delay 0 -rc-lookahead 0 " +
+            $"-g {fps} -rc vbr -cq 18 -b:v 10M -maxrate 16M -bufsize 512k -zerolatency 1 -flush_packets 1 -flvflags no_duration_filesize -f flv pipe:1")
+        {
+            RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true
+        };
+    }
+
+    static bool PreferredLeft() =>
         Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\m1-desktop", "Left", 1) is not 0;
 
-    static bool PreferredLeft() => !OperatingSystem.IsWindows() || ReadSide();
-
-    static void SendFrames(ProcessStartInfo options, TcpClient ipad, NetworkStream stream, CancellationToken token)
+    static void SendFrames(ProcessStartInfo options, TcpClient ipad, NetworkStream stream, CancellationToken token, Action<string> report)
     {
         using var encoder = Process.Start(options)!;
         void StopEncoder()
@@ -68,12 +88,21 @@ internal static partial class Program
         }
 
         using var cancellation = token.Register(StopEncoder);
+        int sent = 0;
+        var interval = Stopwatch.StartNew();
         using var disconnect = new System.Threading.Timer(_ =>
         {
             try
             {
-                if (ipad.Client.Poll(0, SelectMode.SelectRead) && ipad.Available == 0)
+                if (Disconnected(ipad))
+                {
                     StopEncoder();
+                    return;
+                }
+                int count = Interlocked.Exchange(ref sent, 0);
+                double seconds = interval.Elapsed.TotalSeconds;
+                interval.Restart();
+                report(count == 0 ? "USB · No new frames" : $"USB · {count / seconds:F0} FPS sent");
             }
             catch (SocketException) { StopEncoder(); }
             catch (ObjectDisposedException) { }
@@ -83,18 +112,18 @@ internal static partial class Program
             using var input = encoder.StandardOutput.BaseStream;
             var header = new byte[13];
             input.ReadExactly(header);
-            var packet = new byte[4194304];
+            var packet = new byte[4194304 + 4];
             while (true)
             {
                 input.ReadExactly(header.AsSpan(0, 11));
                 int size = header[1] << 16 | header[2] << 8 | header[3];
-                if (size > packet.Length) throw new IOException("Video packet too large.");
-                input.ReadExactly(packet.AsSpan(0, size));
-                if (header[0] == 9)
+                if (size > packet.Length - 4) throw new IOException("Video packet too large.");
+                input.ReadExactly(packet.AsSpan(4, size));
+                if (header[0] == 9 && size >= 5 && packet[5] != 2)
                 {
-                    BinaryPrimitives.WriteInt32LittleEndian(header, size);
-                    stream.Write(header, 0, 4);
-                    stream.Write(packet, 0, size);
+                    BinaryPrimitives.WriteInt32LittleEndian(packet, size);
+                    stream.Write(packet, 0, size + 4);
+                    if (packet[5] == 1) Interlocked.Increment(ref sent);
                 }
                 input.ReadExactly(header.AsSpan(0, 4));
             }

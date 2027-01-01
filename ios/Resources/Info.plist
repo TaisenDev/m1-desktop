@@ -5,8 +5,8 @@
 <key>CFBundleDisplayName</key><string>m1-desktop</string>
 <key>CFBundleName</key><string>Mini</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>5</string>
-<key>CFBundleShortVersionString</key><string>0.3.0</string>
+<key>CFBundleVersion</key><string>6</string>
+<key>CFBundleShortVersionString</key><string>0.3.1</string>
 <key>MinimumOSVersion</key><string>8.0</string>
 <key>CFBundleIconFiles</key><array><string>Icon.png</string></array>
 <key>UIDeviceFamily</key><array><integer>2</integer></array>
