@@ -23,6 +23,7 @@ internal static partial class Program
                 throw new IOException("No secondary 1024 x 768 display found. Run the sender as administrator.");
         }
         using var lifetime = args.Length == 0 ? monitor.StandardInput : null;
+        var window = new MiniDisplay.FrameWindow();
         int failures = 0;
         while (!token.IsCancellationRequested)
         {
@@ -48,7 +49,7 @@ internal static partial class Program
             try
             {
                 report("Connected · USB");
-                SendFrames(EncoderOptions(output, fps), ipad, stream, token, report);
+                SendFrames(EncoderOptions(output, fps), ipad, stream, token, report, window);
             }
             catch (EndOfStreamException) when (!token.IsCancellationRequested)
             {
@@ -75,7 +76,7 @@ internal static partial class Program
     static bool PreferredLeft() =>
         Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\m1-desktop", "Left", 1) is not 0;
 
-    static void SendFrames(ProcessStartInfo options, TcpClient ipad, NetworkStream stream, CancellationToken token, Action<string> report)
+    static void SendFrames(ProcessStartInfo options, TcpClient ipad, NetworkStream stream, CancellationToken token, Action<string> report, MiniDisplay.FrameWindow window)
     {
         using var encoder = Process.Start(options)!;
         void StopEncoder()
@@ -122,6 +123,7 @@ internal static partial class Program
                 if (header[0] == 9 && size >= 5 && packet[5] != 2)
                 {
                     BinaryPrimitives.WriteInt32LittleEndian(packet, size);
+                    if (packet[5] == 1) window.Prepare(ipad, packet);
                     stream.Write(packet, 0, size + 4);
                     if (packet[5] == 1) Interlocked.Increment(ref sent);
                 }

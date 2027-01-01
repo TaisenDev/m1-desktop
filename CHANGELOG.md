@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2
+
+- Limit outstanding USB frames to three once the viewer acknowledges playback queue submissions.
+- Signal decoder backpressure to Windows and disable delayed TCP writes for feedback.
+- Update both apps for feedback. Older viewers still receive video without acknowledgements.
+
 ## 0.3.1
 
 - Keep the virtual display and USB session alive while recovering from capture loss on fullscreen transitions.

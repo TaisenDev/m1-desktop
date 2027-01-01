@@ -2,6 +2,7 @@
 #import <AVFoundation/AVFoundation.h>
 #include <arpa/inet.h>
 #include <unistd.h>
+#include <netinet/tcp.h>
 
 static BOOL receiveBytes(int fd, void *buffer, size_t count) {
     return recv(fd, buffer, count, MSG_WAITALL) == (ssize_t)count;
@@ -76,6 +77,8 @@ static BOOL receiveBytes(int fd, void *buffer, size_t count) {
         int client = accept(server, NULL, NULL);
         if (client < 0) break;
         @autoreleasepool {
+            setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof(yes));
+            setsockopt(client, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
             send(client, "M1V1", 4, 0);
             [self play:client];
             close(client);
@@ -124,8 +127,15 @@ static BOOL receiveBytes(int fd, void *buffer, size_t count) {
             NSArray *attachments = (__bridge NSArray *)CMSampleBufferGetSampleAttachmentsArray(sample, YES);
             NSMutableDictionary *flags = attachments.firstObject;
             flags[(__bridge NSString *)kCMSampleAttachmentKey_DisplayImmediately] = @YES;
+            BOOL feedback = bytes[2] == 'M' && bytes[3] == '1';
+            if (feedback) {
+                // Backpressure lets the sender pause capture during decoder stalls.
+                for (int retry = 0; retry < 40 && !self.screen.readyForMoreMediaData; retry++)
+                    usleep(2000);
+            }
             [self.screen enqueueSampleBuffer:sample];
             CFRelease(sample);
+            if (feedback && send(client, bytes + 4, 1, 0) != 1) break;
         }
     }
     if (format) CFRelease(format);
