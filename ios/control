@@ -1,6 +1,6 @@
 Package: dev.taisen.m1desktop
 Name: m1-desktop
-Version: 0.2.2
+Version: 0.3.0
 Architecture: iphoneos-arm
 Description: USB display for iPad mini
 Maintainer: TaisenDev

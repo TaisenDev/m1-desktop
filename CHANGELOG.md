@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Double-click m1-desktop.exe to start in the Windows notification area without a console.
+- Right-click the tray icon to check USB status, choose Left or Right, or exit.
+- Automatically wait for the viewer after a disconnect and prevent duplicate senders.
+- Existing iPad viewers remain compatible.
+
 ## 0.2.2
 
 - Windows now asks for elevation automatically when you launch the sender.

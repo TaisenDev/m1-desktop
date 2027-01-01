@@ -31,11 +31,11 @@ Install **m1-desktop**. Future updates appear in Cydia after refreshing sources.
 1. Install Apple Mobile Device Support. Connect the unlocked iPad with a USB data cable and trust the PC. Connect only one Apple device.
 2. Install [FFmpeg](https://www.gyan.dev/ffmpeg/builds/) with `ddagrab` and `h264_nvenc` at `C:\Program Files\FFmpeg\bin\ffmpeg.exe`. The sender requires NVIDIA H.264 hardware encoding.
 3. Extract the [signed Virtual Display Driver x64 package](https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/tag/26.12.3). Run `pnputil /add-driver MttVDD.inf` in its folder as administrator. Copy the supplied settings template to `C:\VirtualDisplayDriver\vdd_settings.xml`. Configure one display, a single global refresh rate of 60 Hz and one 1024 × 768 mode at 60 Hz.
-4. Start with one active physical display. Launch `m1-desktop.exe` and accept the Windows elevation prompt. Open Mini in landscape on the iPad. Either app can start first. The virtual display appears on the left by default. Press Ctrl+C or disconnect USB to end the session.
+4. Start with one active physical display. Launch `m1-desktop.exe` and accept the Windows elevation prompt. Open Mini in landscape on the iPad. Either app can start first. The virtual display appears on the left by default. Right-click the m1-desktop icon in the notification area and choose **Exit** to quit. Check the hidden icons menu if necessary. Disconnecting USB returns the sender to standby.
 
 ## Controls
 
-- **Position** — Run `monitor.exe --side` and press **L** or **R**. Windows remembers your choice. Video may pause briefly during the switch.
+- **Position** — Right-click the tray icon and select **Left** or **Right**. Windows remembers your choice. Video may pause briefly during the switch.
 - **Zoom** — Spread two fingers to zoom up to 4×, drag to pan and pinch back to 1× for the full desktop. Gestures stay on the iPad. The screen stays awake while Mini is open.
 - **Manual capture** — `m1-desktop.exe 1 30` streams existing DXGI output 1 at up to 30 FPS. This bypasses automatic display creation and selection. Verify the output index first.
 

@@ -27,12 +27,15 @@ static bool preferredLeft() {
         nullptr, &value, &size) != ERROR_SUCCESS || value != 0;
 }
 
-static int chooseSide() {
-    bool left = preferredLeft();
-    printf("m1-desktop  |  Current side: %s\n\n[L] Left    [R] Right    [Esc] Cancel\n", left ? "Left" : "Right");
-    int key;
-    do { key = _getch(); } while (key != 'i' && key != 'I' && key != 'd' && key != 'D' && key != 'l' && key != 'L' && key != 'r' && key != 'R' && key != 27);
-    if (key == 27) return 0;
+static int chooseSide(int key = 0) {
+    bool interactive = key == 0;
+    if (interactive) {
+        bool left = preferredLeft();
+        printf("m1-desktop  |  Current side: %s\n\n[L] Left    [R] Right    [Esc] Cancel\n", left ? "Left" : "Right");
+
+        do { key = _getch(); } while (key != 'i' && key != 'I' && key != 'd' && key != 'D' && key != 'l' && key != 'L' && key != 'r' && key != 'R' && key != 27);
+        if (key == 27) return 0;
+    }
     DWORD value = (key == 'i' || key == 'I' || key == 'l' || key == 'L');
     if (RegSetKeyValueW(HKEY_CURRENT_USER, settings, L"Left", REG_DWORD, &value, sizeof(value)) != ERROR_SUCCESS) return 1;
     if (GetSystemMetrics(SM_CMONITORS) == 2) {
@@ -47,6 +50,7 @@ static int chooseSide() {
                 if (place(adapter.DeviceName, value != 0)) return 0;
             }
         }
+        if (!interactive) return 1;
         puts("Preference saved. Reconnect the iPad to apply it. Press any key to close.");
         _getch();
     }
@@ -87,6 +91,8 @@ static int secondary() {
 int wmain(int argc, wchar_t** argv) {
     SetProcessDPIAware();
     if (argc == 2 && !wcscmp(argv[1], L"--side")) return chooseSide();
+    if (argc == 2 && !wcscmp(argv[1], L"--left")) return chooseSide('L');
+    if (argc == 2 && !wcscmp(argv[1], L"--right")) return chooseSide('R');
     if (GetSystemMetrics(SM_CMONITORS) != 1) return 2;
     SW_DEVICE_CREATE_INFO info{};
     info.cbSize = sizeof(info);
